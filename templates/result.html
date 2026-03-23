@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prediction Result</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:"Segoe UI",sans-serif;
+}
+
+body{
+  height:100vh;
+  overflow:hidden;
+  background:#050a10;
+  color:#fff;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+/* BACKGROUND CANVAS */
+canvas#bg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+}
+
+/* GLASS RESULT CARD */
+.card{
+  position:relative;
+  z-index:2;
+  width:440px;
+  padding:28px;
+  border-radius:22px;
+  background:rgba(255,255,255,.14);
+  backdrop-filter:blur(22px);
+  box-shadow:0 0 40px rgba(0,255,220,.35);
+  text-align:center;
+}
+
+/* TITLE */
+.card h2{
+  margin-bottom:14px;
+  font-size:26px;
+  background:linear-gradient(90deg,#00ffd5,#7faaff);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+/* IMAGE */
+.card img{
+  width:300px;
+  border-radius:14px;
+  margin:14px 0;
+  border:2px solid rgba(0,255,220,.45);
+}
+
+/* RESULT */
+.card h3{
+  font-size:22px;
+  color:#00ffd5;
+  margin-bottom:18px;
+}
+
+/* BUTTON */
+.card a{
+  display:inline-block;
+  padding:10px 26px;
+  border-radius:30px;
+  text-decoration:none;
+  background:linear-gradient(90deg,#00ffd5,#7faaff);
+  color:#000;
+  font-weight:600;
+  transition:.3s;
+}
+.card a:hover{
+  box-shadow:0 0 18px #00ffd5;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="card">
+  <h2>Prediction Result</h2>
+  <img src="/{{ img_path }}" alt="Eye Image">
+  <h3>{{ result }}</h3>
+  <a href="/">Back</a>
+</div>
+
+<script>
+/* ---------- GALAXY + VEIN BACKGROUND (CANVAS) ---------- */
+const bg=document.getElementById("bg");
+const ctx=bg.getContext("2d");
+let W,H,particles=[];
+function resize(){W=bg.width=innerWidth;H=bg.height=innerHeight}
+window.addEventListener("resize",resize); resize();
+
+const COUNT=90;
+for(let i=0;i<COUNT;i++){
+  particles.push({
+    x:Math.random()*W,
+    y:Math.random()*H,
+    vx:(Math.random()-.5)*.3,
+    vy:(Math.random()-.5)*.3,
+    r:Math.random()*2+1
+  });
+}
+
+function animate(){
+  ctx.clearRect(0,0,W,H);
+
+  // Stars
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0||p.x>W) p.vx*=-1;
+    if(p.y<0||p.y>H) p.vy*=-1;
+
+    ctx.fillStyle="rgba(180,255,255,.8)";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  // Vein connections
+  for(let i=0;i<COUNT;i++){
+    for(let j=i+1;j<COUNT;j++){
+      const a=particles[i], b=particles[j];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<140){
+        ctx.strokeStyle=`rgba(0,255,220,${1-d/140})`;
+        ctx.lineWidth=.6;
+        ctx.beginPath();
+        ctx.moveTo(a.x,a.y);
+        ctx.lineTo(b.x,b.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+
+</body>
+</html>

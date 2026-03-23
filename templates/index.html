@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Eye Disease Detection</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Segoe UI",sans-serif}
+body{
+  height:100vh; overflow:hidden; background:#050a10; color:#fff;
+  display:flex; align-items:center; justify-content:center;
+}
+canvas#bg{position:fixed; inset:0; z-index:0}
+.card{
+  position:relative; z-index:2; width:460px; padding:28px;
+  border-radius:22px; background:rgba(255,255,255,.14);
+  backdrop-filter:blur(22px);
+  box-shadow:0 0 40px rgba(0,255,220,.35);
+  text-align:center;
+}
+h2{
+  background:linear-gradient(90deg,#00ffd5,#7faaff);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+button{
+  margin:6px; padding:10px 22px; border-radius:30px; border:none;
+  background:linear-gradient(90deg,#00ffd5,#7faaff); cursor:pointer;
+}
+button:hover{box-shadow:0 0 18px #00ffd5}
+video,img{margin-top:10px;border-radius:14px;border:2px solid rgba(0,255,220,.4)}
+.bar{width:100%;height:10px;background:#111;border-radius:10px;overflow:hidden;margin-top:10px}
+.bar span{display:block;height:100%;width:0%;background:linear-gradient(90deg,#00ffcc,#00ffaa)}
+#result{margin-top:10px;color:#00ffd5}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="card">
+  <h2>Eye Disease Detection</h2>
+
+  <!-- Upload -->
+  <form method="POST" enctype="multipart/form-data">
+    <input type="file" name="file" required><br>
+    <button type="submit">Upload & Predict</button>
+  </form>
+
+  <hr style="margin:14px 0;opacity:.3">
+
+  <!-- Camera -->
+  <h3>Camera Scan</h3>
+  <video id="video" width="300" height="220" autoplay></video>
+  <canvas id="canvas" width="224" height="224" style="display:none"></canvas>
+
+  <div>
+    <button onclick="captureScan()">📸 Capture & Scan</button>
+    <button onclick="toggleLiveScan()">🎥 Live Scan</button>
+  </div>
+
+  <img id="heatmap" width="300"/>
+  <div id="result"></div>
+  <div class="bar"><span id="conf"></span></div>
+  <p id="confText"></p>
+
+  <audio id="scanSound" src="/static/scan.mp3"></audio>
+</div>
+
+<script>
+/* ---------- BACKGROUND: GALAXY + VEINS (CANVAS) ---------- */
+const bg = document.getElementById('bg');
+const ctx = bg.getContext('2d');
+let W,H,particles=[],links=[];
+function resize(){W=bg.width=innerWidth;H=bg.height=innerHeight}
+window.addEventListener('resize',resize); resize();
+
+const PCOUNT=90;
+for(let i=0;i<PCOUNT;i++){
+  particles.push({
+    x:Math.random()*W, y:Math.random()*H,
+    vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3,
+    r:Math.random()*2+1
+  });
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // stars
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0||p.x>W) p.vx*=-1;
+    if(p.y<0||p.y>H) p.vy*=-1;
+    ctx.fillStyle='rgba(180,255,255,.8)';
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  });
+  // veins (connections)
+  for(let i=0;i<PCOUNT;i++){
+    for(let j=i+1;j<PCOUNT;j++){
+      const a=particles[i], b=particles[j];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<140){
+        ctx.strokeStyle=`rgba(0,255,220,${1-d/140})`;
+        ctx.lineWidth=.6;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ---------- CAMERA + SCAN ---------- */
+const video=document.getElementById("video");
+const canvas=document.getElementById("canvas");
+const heatmapImg=document.getElementById("heatmap");
+const bar=document.getElementById("conf");
+const confText=document.getElementById("confText");
+const sound=document.getElementById("scanSound");
+let live=false, timer=null;
+
+navigator.mediaDevices.getUserMedia({video:true}).then(s=>video.srcObject=s);
+
+function doScan(){
+  sound.play();
+  const c=canvas.getContext("2d");
+  c.drawImage(video,0,0,224,224);
+  fetch("/predict_camera",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({image:canvas.toDataURL("image/jpeg")})
+  }).then(r=>r.json()).then(d=>{
+    result.innerText="Prediction: "+d.result;
+    bar.style.width=d.confidence+"%";
+    confText.innerText="Confidence: "+d.confidence+"%";
+    heatmapImg.src="data:image/png;base64,"+d.heatmap;
+  });
+}
+function captureScan(){doScan()}
+function toggleLiveScan(){
+  live=!live;
+  if(live){timer=setInterval(doScan,2000); alert("Live Scan ON")}
+  else{clearInterval(timer); alert("Live Scan OFF")}
+}
+</script>
+
+</body>
+</html>
